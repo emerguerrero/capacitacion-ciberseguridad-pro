@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Capacitación PRO en Ciberseguridad</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: #0f172a;
+    color: white;
+    text-align: center;
+    padding: 20px;
+}
+.card {
+    background: #1e293b;
+    padding: 20px;
+    border-radius: 10px;
+    margin: 20px auto;
+    width: 90%;
+    max-width: 700px;
+}
+button {
+    background: #22c55e;
+    border: none;
+    padding: 10px 15px;
+    margin-top: 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    color: white;
+}
+button:hover { background: #16a34a; }
+
+.correct { background: #16a34a !important; }
+.incorrect { background: #dc2626 !important; }
+
+.hidden { display: none; }
+
+#progress {
+    width: 80%;
+    background: #334155;
+    border-radius: 10px;
+    margin: 20px auto;
+}
+#bar {
+    height: 20px;
+    background: #22c55e;
+    width: 0%;
+    border-radius: 10px;
+}
+
+.opcion {
+    display: block;
+    margin: 8px;
+    padding: 8px;
+    border-radius: 5px;
+    background: #334155;
+    cursor: pointer;
+}
+
+#timer {
+    font-size: 18px;
+    margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎮 Capacitación PRO en Ciberseguridad</h1>
+
+<div id="progress"><div id="bar"></div></div>
+<div id="timer">⏱️ Tiempo: 15s</div>
+
+<div class="card" id="quiz">
+    <h2 id="pregunta"></h2>
+    <div id="opciones"></div>
+    <button onclick="verificar()">Responder</button>
+    <p id="explicacion"></p>
+</div>
+
+<div class="card hidden" id="resultado">
+    <h2 id="mensaje"></h2>
+    <p id="puntaje"></p>
+    <button onclick="reiniciar()">Reintentar</button>
+</div>
+
+<script>
+const correctSound = new Audio("https://assets.mixkit.co/sfx/preview/mixkit-correct-answer-tone-2870.mp3");
+const wrongSound = new Audio("https://assets.mixkit.co/sfx/preview/mixkit-wrong-answer-buzz-950.mp3");
+
+let tiempo = 15;
+let intervalo;
+let bloqueado = false; // 🔒 evita doble avance
+
+const preguntas = [
+{ q:"¿Qué es un exploit?", opciones:["Aprovechar vulnerabilidades","Un antivirus","Un firewall"], correctas:[0], exp:"Un exploit usa fallos del sistema."},
+{ q:"¿Qué es un keylogger?", opciones:["Registra teclas","Protege datos","Mejora rendimiento"], correctas:[0], exp:"Captura lo que escribes."},
+{ q:"¿Qué es spoofing?", opciones:["Suplantar identidad","Acelerar red","Proteger sistema"], correctas:[0], exp:"Se hace pasar por otra entidad."},
+{ q:"¿Qué hace una VPN?", opciones:["Cifra conexión","Hace el PC más rápido","Elimina virus"], correctas:[0], exp:"Protege tu tráfico."},
+{ q:"¿Qué es un botnet?", opciones:["Red de equipos infectados","Sistema seguro","Software legal"], correctas:[0], exp:"Equipos controlados por atacante."},
+{ q:"¿Qué es SQL Injection?", opciones:["Ataque a bases de datos","Virus gráfico","Firewall"], correctas:[0], exp:"Manipula consultas."},
+{ q:"¿Qué es Zero-Day?", opciones:["Vulnerabilidad desconocida","Sistema actualizado","Antivirus"], correctas:[0], exp:"Sin parche disponible."},
+{ q:"¿Qué es biometría?", opciones:["Huella o rostro","Contraseña simple","Correo"], correctas:[0], exp:"Datos físicos."},
+{ q:"¿Qué es brute force distribuido?", opciones:["Ataque masivo","Un antivirus","VPN"], correctas:[0], exp:"Ataque desde múltiples equipos."},
+{ q:"¿Qué es cifrado?", opciones:["Convertir datos en código","Eliminar archivos","Acelerar red"], correctas:[0], exp:"Protege información."}
+];
+
+let actual = 0;
+let puntos = 0;
+
+function iniciarTimer() {
+    tiempo = 15;
+    bloqueado = false;
+
+    document.getElementById("timer").innerText = "⏱️ Tiempo: " + tiempo + "s";
+
+    intervalo = setInterval(() => {
+        tiempo--;
+        document.getElementById("timer").innerText = "⏱️ Tiempo: " + tiempo + "s";
+
+        if (tiempo <= 0 && !bloqueado) {
+            verificar(true);
+        }
+    }, 1000);
+}
+
+function cargarPregunta() {
+    if (actual >= preguntas.length) {
+        mostrarResultado();
+        return;
+    }
+
+    let p = preguntas[actual];
+    document.getElementById("pregunta").innerText = p.q;
+
+    let html = "";
+    p.opciones.forEach((op, i) => {
+        html += `<div class="opcion">
+        <input type="checkbox" value="${i}"> ${op}
+        </div>`;
+    });
+
+    document.getElementById("opciones").innerHTML = html;
+    document.getElementById("explicacion").innerText = "";
+
+    let progreso = (actual / preguntas.length) * 100;
+    document.getElementById("bar").style.width = progreso + "%";
+
+    iniciarTimer();
+}
+
+function verificar(timeout=false) {
+    if (bloqueado) return; // 🔒 evita doble ejecución
+    bloqueado = true;
+
+    clearInterval(intervalo);
+
+    let checks = document.querySelectorAll("input[type=checkbox]:checked");
+    let seleccionadas = Array.from(checks).map(c => parseInt(c.value));
+    let correctas = preguntas[actual].correctas;
+
+    let esCorrecto = JSON.stringify(seleccionadas.sort()) === JSON.stringify(correctas.sort());
+
+    let opciones = document.querySelectorAll(".opcion");
+
+    opciones.forEach((op, i) => {
+        if (correctas.includes(i)) op.classList.add("correct");
+        if (seleccionadas.includes(i) && !correctas.includes(i)) op.classList.add("incorrect");
+    });
+
+    if (timeout) {
+        wrongSound.play();
+        document.getElementById("explicacion").innerText = "⏱️ Se acabó el tiempo!";
+    } else if (esCorrecto) {
+        puntos++;
+        correctSound.play();
+        document.getElementById("explicacion").innerText = "✅ Correcto!";
+    } else {
+        wrongSound.play();
+        document.getElementById("explicacion").innerText = "❌ Incorrecto!";
+    }
+
+    setTimeout(() => {
+        actual++;
+        cargarPregunta();
+    }, 2000);
+}
+
+function mostrarResultado() {
+    document.getElementById("quiz").classList.add("hidden");
+    document.getElementById("resultado").classList.remove("hidden");
+
+    document.getElementById("puntaje").innerText = "Puntaje: " + puntos + "/" + preguntas.length;
+
+    let msg = "";
+    if (puntos >= 8) msg = "🔥 Eres un hacker ético nivel PRO";
+    else if (puntos >= 5) msg = "⚠️ Buen nivel";
+    else msg = "🚨 Necesitas mejorar";
+
+    document.getElementById("mensaje").innerText = msg;
+}
+
+function reiniciar() {
+    actual = 0;
+    puntos = 0;
+    document.getElementById("quiz").classList.remove("hidden");
+    document.getElementById("resultado").classList.add("hidden");
+    cargarPregunta();
+}
+
+cargarPregunta();
+</script>
+
+</body>
+</html>
